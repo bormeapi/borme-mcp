@@ -4,7 +4,7 @@
     {
       "name": "search_events",
       "title": "Search registry events",
-      "description": "Search BORME registry events (since 2009) across companies by publication\ndate, province, act type and company name, newest first.\n\nUse it for questions about many companies (\"insolvency notices in Valencia\nin September\"). For one known company use company_history; to find a\ncompany use search_companies; for one day's totals use daily_digest.\n\nReturns JSON {count, events: [{event_id, date, borme_id, province,\ncompany_name, company_slug, acts: [{act_type, act_type_raw, roles,\npayload}], registral}]}, plus company_name_match, plan_window and\nhidden_by_plan when they apply. No next page: when count equals limit,\nnarrow the filters.\n\nRead-only; one request per call against your daily quota. Without an API key\n(X-API-Key header, https://bormeapi.com/account) only the last 7 days\nare searched (plan_window). For an empty page with hidden_by_plan or\ncompany_name_match (matched_companies or suggested_companies), relay its\nnote. Invalid dates, provinces or act types are refused with a reason.",
+      "description": "Search BORME registry events (since 2009) across companies by publication\ndate, province, act type and company name, newest first or oldest first.\n\nUse it for questions about many companies. For one known company use company_history; to find a\ncompany use search_companies; for one day's totals use daily_digest.\n\nReturns JSON {count, events: [{event_id, date, borme_id, province,\ncompany_name, company_slug, acts: [{act_type, act_type_raw, roles,\npayload}], registral}], next_cursor, has_more}, plus company_name_match,\nplan_window and hidden_by_plan when they apply. While has_more is true,\npass next_cursor as cursor for the next page; with order=asc, save the\nlast next_cursor to poll for later events.\n\nRead-only; one request per call against your daily quota. Without an API key\n(X-API-Key header, https://bormeapi.com/account) only the last 7 days are\nsearched. If the page is empty and hidden_by_plan or\ncompany_name_match has a note, relay it. Invalid input is rejected with a\nreason.",
       "inputSchema": {
         "properties": {
           "date_from": {
@@ -44,6 +44,49 @@
             "type": "integer",
             "maximum": 200,
             "description": "Maximum events returned, integer 1-200, e.g. 20 (default 50)."
+          },
+          "holder_kind": {
+            "title": "Holder Kind",
+            "type": "string",
+            "description": "Optional, one of investment_vehicle or investment_manager, e.g. investment_vehicle. Returns events that originate a sole-shareholder or legal-person director link classified, from the entity's name alone, as investment_vehicle (a possible investment vehicle: SCR, ECR, FCR, FCRE, SICAV, capital riesgo, private equity, fondo de inversión) or investment_manager (a possible investment manager: SGEIC, SGIIC). It does not return every subsequent act mentioning that entity. A director link may originate in a re-election act. The name alone does not establish registration with the CNMV. This filter does not identify entities whose names contain none of these indicators. date_from and date_to may be at most 366 days apart; both dates are included, so at most 367 calendar days. Without date_from, the range covers 90 calendar days ending on date_to or today, including that day. Pro plan."
+          },
+          "cnae": {
+            "title": "Cnae",
+            "type": "string",
+            "description": "Optional CNAE code or prefix of 2 to 4 digits, with or without a dot, e.g. \"47\", \"4711\" or \"47.11\". Needs the Pro or Risk plan; a new account's free 7-day Risk trial includes it. Matches the printed digits, in any classification or, with cnae_version, only in that one. For the company's sector on the CNAE-2009 axis use division. Cannot be combined with cursor or order \"asc\"."
+          },
+          "cnae_version": {
+            "title": "Cnae Version",
+            "type": "string",
+            "description": "Optional classification version, one of \"1993\", \"2009\" or \"2025\". Requires cnae. If omitted, printed codes match whatever their cnae_version, including null. If supplied, only codes with that cnae_version match: named in the act (basis stated) or assigned by our rules (date, code). \"2009\" therefore also matches codes whose classification is not named in acts published before 1 January 2025, provided CNAE-2009 contains the code (our dating rule by BORME publication date; RD 10/2025 entered into force on 16 January 2025); add cnae_version_basis [\"stated\"] for the codes whose classification the act names."
+          },
+          "include_inferred": {
+            "title": "Include Inferred",
+            "type": "boolean",
+            "description": "Optional, with division only, default false, e.g. true. With division, true also matches and shows sectors that depend on a language-model decision (sector_provenance model, acts published from 2024-11-05), and the response includes model, prompt and min_confidence. Without include_inferred=true, acts whose sector depends on a language-model decision do not match division. true is refused while those sectors are not offered, and always with cnae; without division or cnae any value is refused."
+          },
+          "division": {
+            "title": "Division",
+            "type": "string",
+            "description": "Optional two-digit CNAE-2009 division, e.g. \"62\": acts whose company had that sector on the act's BORME publication date. Each event then carries sector_division, sector_provenance and sector_source_event_id; provenance own (a code printed in this act), carried (a code printed in an earlier act of the company, also under an earlier name), model (a language-model decision, only with include_inferred=true) or carry_ended_ambiguous (a later printed code without a division ended the carried sector; no sector). The answer names division_axis \"CNAE-2009\" and policy_version. A sector can change when a later decision, or an act published on or before that date but added to our data later, classifies the company. Same attribution as act_stats sectors. Needs the Pro or Risk plan. Cannot be combined with cnae, cnae_version, cnae_version_basis, cursor or order \"asc\"."
+          },
+          "cnae_version_basis": {
+            "title": "Cnae Version Basis",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Optional, with cnae only: a list of one or more of \"stated\" (the act names the classification), \"date\" (before 1 January 2025, CNAE-2009 by our dating rule), \"code\" (from 1 January 2025, only one classification contains the code), \"equivalent\" (both contain it, equivalent per the INE correspondence table) and \"ambiguous\" (both contain it, not equivalent). Keeps printed codes whose cnae_version_basis is one of them; to keep the previous result of a cnae_version filter, keep it and add e.g. [\"stated\"]."
+          },
+          "cursor": {
+            "title": "Cursor",
+            "type": "string",
+            "description": "Optional: the unchanged next_cursor value from the previous response, to fetch the next page, e.g. \"djF8ZHwyMDI2LTA4LTI2fHNoYTE6MDA2N2U3YzdhZDQ2ZmQ1NGNiMTEzOGQzMTg4NWIxZDg3OGZlMjg5Ng\". It keeps its sort order. Keep the same filters to continue the same result set; with other filters the query still starts after the saved position."
+          },
+          "order": {
+            "title": "Order",
+            "type": "string",
+            "description": "Optional, \"desc\" (default, newest first) or \"asc\" (oldest first, from date_from), e.g. \"asc\". For an oldest-first feed, save next_cursor from the last response, even when has_more is false, and reuse it when polling later. The cursor follows the publication date: an event added later with a publication date that the cursor has already passed is not returned."
           }
         },
         "type": "object",
@@ -86,6 +129,11 @@
             "title": "Order",
             "type": "string",
             "description": "\"desc\" (default, newest first) or \"asc\" (oldest first), e.g. \"asc\" to start from the earliest event in your plan's window."
+          },
+          "include_inferred": {
+            "title": "Include Inferred",
+            "type": "boolean",
+            "description": "Optional, default false, e.g. true. true allows an inferred sector on events without a CNAE code: the first act with a non-empty objeto social gets `fields` with `cnae_inferred` (a CNAE-2009 division), `cnae_source` `jev` and `cnae_inference` (`confidence`, `model`, `prompt`, `section`, `note`). Nothing is added if any act has a CNAE code, no act has a non-empty objeto social, or no decision qualifies. It is the output of a language model (TypeSafe Jev, model `typesafe-ai/jev-1.14.0`, prompt ID `two-stage-v1`), not a code published in BORME, and it describes the objeto social, not the company's verified activity. Only decisions whose confidence meets the threshold are returned (default 0.9). Inferred values are included only on request: if you omit `include_inferred` or set it to `false`, there are none. Only acts published from 2024-11-05 have inferred divisions (`note`), so more sector coverage from that date may reflect them and does not, by itself, show market growth."
           }
         },
         "required": [
@@ -105,13 +153,18 @@
     {
       "name": "company_snapshot",
       "title": "Company registry card",
-      "description": "Get one company's current registry card: the same answer as the REST API's\nGET /v1/companies/{slug}.\n\nUse it for \"who runs it, who owns it, what capital\": officers (the current\nroles derived from the published acts), sole_shareholder as printed,\ncapital_eur, address, status, NIF with its source, public_contracts and\na size_hint estimate. For the dated acts use company_history. A name is\nsearched as in company_history: several matches return {ambiguous: true,\ncandidates, candidate_names with name, province and status}, none returns\n{error, suggested_companies}.\n\nReturns JSON with company_slug, company_name, current_name, status,\nofficers, sole_shareholder, capital_eur, nif, nif_caveat, sources and the\nother snapshot fields, plus former_slugs for a merged company. BORME\npublishes no minority shareholdings, employees or revenue.\n\nRead-only; one request per call. Needs the basic plan or higher: send your\nAPI key in the X-API-Key header (https://bormeapi.com/account).",
+      "description": "Get a company registry card, as in REST API GET /v1/companies/{slug}.\n\nUse it for officers (current roles from published acts), sole_shareholder\nas printed, capital_eur, address, status, NIF with its source, public_contracts\nand a size_hint estimate. For dated acts use company_history.\nNames are searched as in company_history: multiple matches return\n{ambiguous: true, candidates, candidate_names with name, province and status};\nno match returns {error, suggested_companies}.\n\nReturns company_slug, current_name, nif, nif_caveat, sources and other card\nfields; former_slugs for a merged company. lei: GLEIF Legal Entity Identifier\nmatched by NIF; null means no match yet. website: from the newest BORME act\nabout the company website; null if none or removed. BORME does not report\nminority shareholdings, employee counts or revenue.\n\nRead-only; one request per call. Requires basic plan or higher; send your\nAPI key in X-API-Key (https://bormeapi.com/account).",
       "inputSchema": {
         "properties": {
           "company": {
             "title": "Company",
             "type": "string",
             "description": "Company slug, e.g. vaz-metales-sl (from search_companies), or a name of at least 3 letters or digits, e.g. \"Mercadona\", searched case-insensitively as in company_history."
+          },
+          "include_inferred": {
+            "title": "Include Inferred",
+            "type": "boolean",
+            "description": "Optional, default false, e.g. true. true allows an inferred sector when the snapshot has no CNAE code: the newest eligible decision among the company's latest 500 events without a printed code fills `cnae` with a CNAE-2009 division, `cnae_version` `2009`, `cnae_source` `jev` and `cnae_inference` (`confidence`, `model`, `prompt`, `section`, `note`, `event_id`, `date`); with none eligible, none is added. It is the output of a language model (TypeSafe Jev, model `typesafe-ai/jev-1.14.0`, prompt ID `two-stage-v1`), not a code published in BORME, and it describes the objeto social, not the company's verified activity. Only decisions whose confidence meets the threshold are returned (default 0.9). Inferred values are included only on request: if you omit `include_inferred` or set it to `false`, there are none. Only acts published from 2024-11-05 have inferred divisions (`note`), so more sector coverage from that date may reflect them and does not, by itself, show market growth."
           }
         },
         "required": [
@@ -131,7 +184,7 @@
     {
       "name": "company_signals",
       "title": "A company's signals",
-      "description": "Get one company's derived signals within your plan's window, newest first:\nthe REST API's GET /v1/companies/{slug}/signals.\n\nUse it for one company's ownership changes, mass exits, insolvency\ndeclarations and the like; across all companies use recent_signals. A name\nis searched as in\ncompany_history: several matches return {ambiguous: true, candidates},\nnone returns {error, suggested_companies}.\n\nReturns JSON {company_slug, total, count, next_offset, signals:\n[{event_id, signal_type, date, company_slug, company_name, province,\ndetails}]}, with former_slugs for a merged company (every slug is read),\nand plan_window or hidden_by_plan when your plan's window applied: relay\ntheir notes. AEAT_DEBTOR: say the company was on the list published on\nthat date, never that the debt is outstanding. count 0 is not proof of\ngood health.\n\nRead-only; one request per call. Needs the pro plan or higher; key in the X-API-Key header\n(https://bormeapi.com/account).",
+      "description": "Get one company's derived signals within your plan's window, newest first:\nthe REST API's GET /v1/companies/{slug}/signals.\n\nUse it for one company's ownership changes, mass exits, insolvency\ndeclarations and the like; across all companies use recent_signals. A name\nis searched as in\ncompany_history: several matches return {ambiguous: true, candidates},\nnone returns {error, suggested_companies}.\n\nReturns JSON {company_slug, total, count, next_offset, signals:\n[{event_id, signal_type, date, company_slug, company_name, province,\ndetails}]}, with former_slugs for a merged company (every slug is read),\nand plan_window or hidden_by_plan when your plan's window applied: relay\ntheir notes. AEAT_DEBTOR: say the company was on the list published on\nthat date, never that the debt is outstanding. count 0 is not proof of\ngood health.\n\nRead-only; one request per call. Needs the pro plan or higher\n(CONSOLIDATION and PE_ENTRY: risk); key in the X-API-Key header\n(https://bormeapi.com/account).",
       "inputSchema": {
         "properties": {
           "company": {
@@ -145,7 +198,7 @@
               "type": "string"
             },
             "type": "array",
-            "description": "Optional list; each one of INSOLVENCY_FILED, ACCORDION, MASS_EXIT, OWNERSHIP_CHANGE, DISTRESS_COMBO, PHOENIX, ADDRESS_CLUSTER, AEAT_DEBTOR, PUBLIC_CONTRACT_AWARD, e.g. [\"OWNERSHIP_CHANGE\", \"MASS_EXIT\"]; omit for all types your plan covers."
+            "description": "Optional list; each one of INSOLVENCY_FILED, ACCORDION, MASS_EXIT, OWNERSHIP_CHANGE, DISTRESS_COMBO, PHOENIX, ADDRESS_CLUSTER, AEAT_DEBTOR, PUBLIC_CONTRACT_AWARD, and on the risk plan CONSOLIDATION and PE_ENTRY, e.g. [\"OWNERSHIP_CHANGE\", \"MASS_EXIT\"]; omit for all types your plan covers."
           },
           "date_from": {
             "title": "Date From",
@@ -188,7 +241,7 @@
     {
       "name": "company_by_nif",
       "title": "Find a company by NIF",
-      "description": "Look up a Spanish company by its NIF/CIF tax ID. Use it when the user gives\na tax ID (with a name use search_companies); on a hit, call\ncompany_history with company_slug.\n\nReturns JSON {found, company_slug, current_name, status, nif_source,\nnif_caveat, ...}; use current_name. BORME has no dedicated tax-ID field: more\nthan 580,000 NIF mappings from public sources and the text of BORME notices\ncover a minority of companies, so a miss (reason nif_unmapped) means\n\"not matched yet\", not \"does not exist\". reason nif_revoked: AEAT records a\nrevocation; relay tell_the_user. On a company match, relay nif_status.note if\npresent. invalid_input true: not a NIF/CIF.\nreason nif_check_character_failed: relay tell_the_user and did_you_mean.\nreason not_registry_entity: explain entity_type. ambiguous\ntrue: ask which candidate. nif_caveat present: say the link is not settled.\n\nRead-only. Needs the basic plan or higher: send your\nAPI key in the X-API-Key header (https://bormeapi.com/account).",
+      "description": "Look up a company by NIF/CIF. Use it for a tax ID; for names,\nsearch_companies. On a hit, call company_history with company_slug.\n\nReturns {found, company_slug, current_name, website, lei, nif_caveat, ...}; use\ncurrent_name. lei: GLEIF Legal Entity Identifier matched by NIF; null means\nno match yet. website: newest BORME website act; null if none or\nremoved.\n\nBORME has no dedicated tax-ID field: more than 580,000 NIF mappings from\npublic sources and the text of BORME notices cover a minority of companies.\nreason nif_unmapped: not matched yet, not proof of absence.\nreason nif_revoked: AEAT records a revocation; relay tell_the_user.\nOn a company match, relay nif_status.note if present.\ninvalid_input true: not a NIF/CIF.\nreason nif_check_character_failed: relay tell_the_user and did_you_mean.\nreason not_registry_entity: explain entity_type.\nambiguous true: ask which one. nif_caveat: say the link is not settled.\n\nRead-only. Basic plan+. API key: X-API-Key\n(https://bormeapi.com/account).",
       "inputSchema": {
         "properties": {
           "nif": {
@@ -212,9 +265,35 @@
       }
     },
     {
+      "name": "vat_check",
+      "title": "Check an EU VAT number in VIES",
+      "description": "Check whether a VAT number was valid for intra-EU transactions according\nto VIES, the European Commission's VAT Information Exchange System, on\nrequest_date. Results are cached for 24 hours. Use it when the user asks\nwhether a VAT number (NIF-IVA) is valid for intra-EU trade. For a Spanish\nNIF, use company_by_nif to look for a company with that NIF in our registry.\n\nReturns JSON {vat_number, country_code, number, valid, request_date, source,\nnote}. Relay note as given: the check does not identify the holder, and a\nnegative result says nothing about the domestic tax identifier.\ninvalid_input true: relay tell_the_user. error vies_unavailable or\nvat_check_rate_limited: the check could not be made now; do not call the\nnumber valid or invalid.\n\nRead-only. Needs the basic plan or higher: send your API key in the\nX-API-Key header (https://bormeapi.com/account).",
+      "inputSchema": {
+        "properties": {
+          "vat_number": {
+            "title": "Vat Number",
+            "type": "string",
+            "description": "EU VAT number with its two-letter country code, e.g. ESA28015865 or DE123456789. Spaces, dots and hyphens are ignored; GR is read as EL; a Spanish NIF without a prefix is checked as ES."
+          }
+        },
+        "required": [
+          "vat_number"
+        ],
+        "type": "object",
+        "title": "vat_checkArguments"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Check an EU VAT number in VIES"
+      }
+    },
+    {
       "name": "brand_owner",
       "title": "Find a brand's company",
-      "description": "Find the Spanish company a trademark or trading name is linked to, in the\nSpanish patent office's (OEPM) trademark and commercial-name records we\nhold (the archive starts in 1987).\n\nUse it when the user names a brand; for a company's own name use\nsearch_companies, for a known company's brands use company_brands.\n\nReturns JSON {found, brand, matches: [{brand, kind, company_slug,\ncompany_name, company_status, file}], truncated, source, note}. kind\ncommercial_name identifies a business; trademark distinguishes goods or\nservices (NESCAFÉ is not another name for Nestlé): say which kind a hit\nis. Links come from holder-name matching (the office publishes no tax\nIDs); ambiguous holders stay unlinked: present a hit as a name match,\nnot confirmed ownership. found false is not proof the brand is unused.\nOn a hit, use company_history with the slug.\n\nRead-only; one request per call. Needs the basic plan or higher: send your\nAPI key in the X-API-Key header (https://bormeapi.com/account).",
+      "description": "Find the Spanish company a trademark or trading name is linked to, in the\nSpanish patent office (OEPM) records we hold (since 1987).\n\nUse it when the user names a brand; for a company's own name use\nsearch_companies, for a known company's brands use company_brands.\n\nReturns JSON {found, brand, matches: [{brand, kind, company_slug,\ncompany_name, company_status, file}], truncated, source, note}: one match\nper company and name; file is that name's newest OEPM file. kind\ncommercial_name identifies a business; trademark distinguishes goods or\nservices (NESCAFÉ is not another name for Nestlé): say which kind a hit is.\nLinks are holder-name matches (no tax IDs are published); ambiguous holders\nstay unlinked: present a hit as a name match, not confirmed ownership.\nfound false is not proof the brand is unused. On a hit, use company_history\nwith the slug.\n\nRead-only; one request per call. Needs the basic plan or higher: send your\nAPI key in the X-API-Key header (https://bormeapi.com/account).",
       "inputSchema": {
         "properties": {
           "brand": {
@@ -247,7 +326,7 @@
     {
       "name": "company_brands",
       "title": "A company's brands",
-      "description": "List the trademarks and trading names that the Spanish patent office (OEPM)\nrecords under a holder with this company's name.\n\nUse it for a known company (a slug from search_companies or\ncompany_history); to go from a brand to its company use brand_owner.\n\nReturns JSON {company_slug, commercial_names, trademarks (each {name, file,\nstatus, since}), counts, truncated, limit_per_kind, source, note}. The\noffice publishes no tax IDs, so every link is a name match, not\nconfirmed ownership. An empty result means none is linked in our data,\nnot that the company holds none; {error, suggested_companies} means no\ncompany was found with that slug, so nothing was looked up. limit applies to each kind separately,\nnewest first; counts is what this answer lists, not the company's total,\nand truncated true for a kind means more are linked: raise limit.\n\nRead-only; one request per call. Needs the basic plan or higher: send your\nAPI key in the X-API-Key header (https://bormeapi.com/account).",
+      "description": "List the trademarks and trading names that the Spanish patent office (OEPM)\nrecords under a holder with this company's name.\n\nUse it with a slug from search_companies or company_history; to go from a\nbrand to its company use brand_owner.\n\nReturns JSON {company_slug, commercial_names, trademarks (each {name, file,\nstatus, since}), counts, truncated, limit_per_kind, source, note}: one\nentry per OEPM file, so a name can repeat, the company's own name included.\nNo tax IDs are published: each link is a name match, not confirmed\nownership. An empty list means none is linked in our data, not that the\ncompany holds none; {error, suggested_companies} means an unknown slug:\nnothing was looked up. limit applies per kind, newest first; counts is what\nthis answer lists, not the company's total, and truncated true for a kind\nmeans more are linked: raise limit.\n\nRead-only; one request per call. Needs the basic plan or higher: send your\nAPI key in the X-API-Key header (https://bormeapi.com/account).",
       "inputSchema": {
         "properties": {
           "company": {
@@ -278,6 +357,122 @@
       }
     },
     {
+      "name": "company_grants",
+      "title": "A company's public aid (BDNS)",
+      "description": "List the public aid awards that BDNS, Spain's national database of\nsubsidies and other public aid, records for a company's tax ID, newest\nfirst.\n\nUse it for a known company (a slug from search_companies).\n\nReturns JSON {company_slug, nif, link, shown_from, data_as_of, attribution,\ntotals {by_instrument, by_year}, count, next_offset, truncated, items\n[{concession_id, granted_on, instrument, amount_eur, aid_equivalent_eur,\ncall {title, level, administration, body}}], note}. Only instrument\nsubsidy is a grant: a loan's amount_eur is the principal lent and a\nguarantee's the amount guaranteed, so never call them grants. Totals are\nper instrument; do not add nominal amounts across instruments. Awards\nbefore shown_from are no longer shown by BDNS. Quote attribution and\ndata_as_of with the data. An empty list means none is linked in our data,\nnot that none was received.\n\nRead-only. Needs the basic plan or higher: send your API key in the\nX-API-Key header (https://bormeapi.com/account).",
+      "inputSchema": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string",
+            "description": "Company slug, as returned by search_companies or company_history, e.g. vaz-metales-sl."
+          },
+          "instrument": {
+            "title": "Instrument",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Optional list of aid instruments, each one of subsidy, loan, guarantee, tax_advantage, risk_finance, other, e.g. [\"subsidy\"]; omit for all."
+          },
+          "date_from": {
+            "title": "Date From",
+            "type": "string",
+            "description": "Optional earliest award date, YYYY-MM-DD, e.g. 2024-01-01."
+          },
+          "date_to": {
+            "title": "Date To",
+            "type": "string",
+            "description": "Optional latest award date, YYYY-MM-DD, e.g. 2025-12-31."
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer",
+            "maximum": 200,
+            "description": "Awards per page, integer 1-200, e.g. 20 (default 50)."
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer",
+            "description": "Awards to skip, integer 0-10000 (default 0); pass the previous page's next_offset, e.g. 50."
+          }
+        },
+        "required": [
+          "company"
+        ],
+        "type": "object",
+        "title": "company_grantsArguments"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A company's public aid (BDNS)"
+      }
+    },
+    {
+      "name": "company_contracts",
+      "title": "A company's public contract awards",
+      "description": "List a company's public contract awards, ordered by publication date,\nnewest first: the REST API's GET /v1/companies/{slug}/contracts.\n\nUse it for one company's awards; a name is searched as in company_history:\nseveral matches return {ambiguous: true, candidates}, none returns\n{error, suggested_companies}.\n\nReturns JSON {company_slug, nif, count, offset, next_offset, contracts:\n[{source, award_id, published, awarded_on, buyer, title, lot, amount_eur,\ncpv, notice_url, minor}], sources}. Awards come from Spanish and EU public\nprocurement notices, matched by tax ID; awards published in multiple\nnotices are listed once. nif null means we hold no tax ID for the company,\nnot that it won nothing; count 0 is not proof it never won a contract.\nLegal-entity winners only; TED notices in the pre-eForms format\n(January-June 2024) are not included.\n\nRead-only; one request per call. Requires the Basic plan or higher and an\nAPI key in the X-API-Key header (https://bormeapi.com/account).",
+      "inputSchema": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string",
+            "description": "Company slug as returned by search_companies or company_history (e.g. vaz-metales-sl), or a name to search."
+          },
+          "date_from": {
+            "title": "Date From",
+            "type": "string",
+            "description": "Optional earliest publication date, YYYY-MM-DD, e.g. 2024-01-01."
+          },
+          "date_to": {
+            "title": "Date To",
+            "type": "string",
+            "description": "Optional latest publication date, YYYY-MM-DD, e.g. 2024-12-31."
+          },
+          "source": {
+            "title": "Source",
+            "type": "string",
+            "description": "Optional, one or more of placsp, navarra, ted separated by commas, e.g. ted; omit for all."
+          },
+          "min_amount": {
+            "title": "Min Amount",
+            "type": "number",
+            "description": "Optional minimum award amount in EUR, e.g. 100000."
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer",
+            "maximum": 200,
+            "description": "Awards per page, integer 1-200, e.g. 20 (default 50)."
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer",
+            "description": "Awards to skip, integer 0-10000 (default 0); pass the previous page's next_offset, e.g. 50."
+          }
+        },
+        "required": [
+          "company"
+        ],
+        "type": "object",
+        "title": "company_contractsArguments"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A company's public contract awards"
+      }
+    },
+    {
       "name": "recent_signals",
       "title": "Recent risk signals",
       "description": "Get a sample of the latest risk signals derived from BORME and public\nsources: at most 10 rows dated within the last 7 days.\n\nUse it for \"what risk signals appeared this week\"; not a per-company check\n(use company_history) and not the full feed (the hosted API's\n/v1/signals).\n\nReturns JSON {count, window, sample_cap, signals: [{signal_type, date,\ncompany_slug, company_name, province, details}], full_feed}. AEAT_DEBTOR\ncomes from the AEAT's yearly debtors list (art. 95 bis LGT): details\ncarry listed_on, list_year, is_current_list (true for 12 months from\nlisted_on) and debt_eur, the published total at 31 December of the prior\nyear. Say the company was on the list published on that date; never say\nthe debt is still outstanding. count 0 means none in the window, not\nthat a company is risk-free; an unknown signal_type is refused with the\nvalid list.\n\nRead-only; one request per call. Needs the risk plan: send your API key in\nthe X-API-Key header (https://bormeapi.com/account).",
@@ -286,7 +481,7 @@
           "signal_type": {
             "title": "Signal Type",
             "type": "string",
-            "description": "Optional, one of INSOLVENCY_FILED, ACCORDION, MASS_EXIT, OWNERSHIP_CHANGE, DISTRESS_COMBO, PHOENIX, ADDRESS_CLUSTER, AEAT_DEBTOR, PUBLIC_CONTRACT_AWARD, e.g. MASS_EXIT; omit for all types."
+            "description": "Optional, one of INSOLVENCY_FILED, ACCORDION, MASS_EXIT, OWNERSHIP_CHANGE, DISTRESS_COMBO, PHOENIX, ADDRESS_CLUSTER, AEAT_DEBTOR, PUBLIC_CONTRACT_AWARD, CONSOLIDATION (a merger, segregation or global transfer), PE_ENTRY (a possible investment vehicle or manager, by name, becomes sole shareholder or director; re-elections are excluded, and a director appointment does not raise it if the entity already has an overlapping director or sole-shareholder link to that company), e.g. MASS_EXIT; omit for all types."
           }
         },
         "type": "object",
@@ -378,6 +573,19 @@
             "type": "integer",
             "maximum": 5000,
             "description": "Maximum rows, integer 1-5000, e.g. 200 (default 1000); truncated is true when more matched."
+          },
+          "sectors": {
+            "title": "Sectors",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Optional list of two-digit CNAE-2009 divisions and/or \"*\" (all acts), e.g. [\"62\", \"*\"]: each row then names its sector, the company's sector on the act's publication date, attributed as by the division filter of search_events. A division row splits events into from_own (code printed in the act) and from_carried (code printed in an earlier act of the company), plus from_model with include_inferred=true, and gives companies per basis, which can overlap and must not be added up. The \"*\" row gives total = from_own + from_carried + unclassified, plus from_model with include_inferred=true (unclassified: acts without a sector and, without include_inferred=true, acts whose sector depends on the model). The answer's sectors block names division_axis \"CNAE-2009\" and policy_version. A year not yet computed returns not_built, never zeros. With provinces or by_province it needs grain \"year\"."
+          },
+          "include_inferred": {
+            "title": "Include Inferred",
+            "type": "boolean",
+            "description": "Optional, default false, e.g. false. true requires sectors and also counts sectors that depend on a language-model decision (from_model, acts published from 2024-11-05), and the sectors block includes model, prompt and min_confidence. Without include_inferred=true, those acts are left out of the division rows and counted in unclassified in the \"*\" row. While those sectors are not offered, true is refused with an error."
           }
         },
         "type": "object",
@@ -472,6 +680,95 @@
         "openWorldHint": false,
         "readOnlyHint": true,
         "title": "Data coverage and freshness"
+      }
+    },
+    {
+      "name": "company_group",
+      "title": "A company's identified sole-shareholder network",
+      "description": "Get a company's sole-shareholder network from links with no ending\nidentified in available BORME publications. Links do not establish\ncurrent ownership, control or a legal group. Use it for identified sole\nshareholders or connected companies; use group_history for events. Name\nlookup: multiple matches return {ambiguous: true, candidates}; none\nreturn {error, suggested_companies}.\n\nReturns {company_slug, parents (nearest first), top_parent_slug,\nmembers: [{slug, name, province, status, owner_slug, depth, link_kind,\nsince, evidence: {event_id, date, text (excerpt, max 600 chars)}}],\nunresolved, truncated, note}. The highest member has owner_slug,\nlink_kind, since and evidence null. Names not matched to exactly one\ncompany appear as printed in unresolved; do not treat them as resolved\ncompanies. Max 200 members. include_directors adds director links, not\nmembers. Empty parents does not rule out control or a legal group.\n\nRead-only. Pro plan; X-API-Key header.",
+      "inputSchema": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string",
+            "description": "Company slug, e.g. vaz-metales-sl (from search_companies), or a name of at least 3 letters or digits, e.g. \"Mercadona\"."
+          },
+          "include_directors": {
+            "default": false,
+            "title": "Include Directors",
+            "type": "boolean",
+            "description": "Optional, one of true or false (default false), e.g. true to add legal persons appointed as directors of members and the companies a member administers, marked as director links; a director link alone does not make a company a member of the group."
+          }
+        },
+        "required": [
+          "company"
+        ],
+        "type": "object",
+        "title": "company_groupArguments"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "A company's identified sole-shareholder network"
+      }
+    },
+    {
+      "name": "group_history",
+      "title": "Registry events of the identified sole-shareholder network",
+      "description": "Get the BORME events of every company in the identified sole-shareholder\nnetwork (as company_group returns it), newest first, within your plan's\nwindow.\n\nUse it before a visit (\"which BORME events were published this year for\ncompanies in X's identified sole-shareholder network\") or for the\npublished mergers, demergers and capital changes concerning companies in\nthe identified network; for one company use company_history. A name is searched as in company_group.\n\nReturns JSON {company_slug, members, member_count, group_truncated,\ncount, offset, next_offset, events: [{event_id, date, borme_id, province,\ncompany_name, company_slug, member_slug, acts, registral}]}, with\nplan_window on a limited plan. member_slug is the group member the event\nbelongs to. To page, pass next_offset as offset until it is null.\n\nRead-only. Needs the pro plan (X-API-Key header).",
+      "inputSchema": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string",
+            "description": "Company slug, e.g. vaz-metales-sl, or a name of at least 3 letters or digits; its whole group is read."
+          },
+          "act_types": {
+            "title": "Act Types",
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "description": "Optional list of act type enums, e.g. [\"MERGER_BY_ABSORPTION\", \"SEGREGATION\"]. Full list: list_act_types."
+          },
+          "date_from": {
+            "title": "Date From",
+            "type": "string",
+            "description": "Earliest publication date, inclusive, YYYY-MM-DD, e.g. 2025-01-01. Optional; moved up to your plan's window."
+          },
+          "date_to": {
+            "title": "Date To",
+            "type": "string",
+            "description": "Latest publication date, inclusive, YYYY-MM-DD. Optional."
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer",
+            "maximum": 200,
+            "description": "Events per page, integer 1-200, e.g. 20 (default 50)."
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer",
+            "description": "Events to skip, integer 0-10000 (default 0); pass the previous page's next_offset."
+          }
+        },
+        "required": [
+          "company"
+        ],
+        "type": "object",
+        "title": "group_historyArguments"
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Registry events of the identified sole-shareholder network"
       }
     }
   ],

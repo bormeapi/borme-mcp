@@ -66,7 +66,7 @@ def main(argv):
         proc.terminate()
         proc.wait(timeout=10)
 
-    assert len(tools) == 13, f"expected 13 tools, got {len(tools)}"
+    assert len(tools) == len(EXPECTED), f"expected {len(EXPECTED)} tools, got {len(tools)}"
     got = {t["name"]: t for t in tools}
     want = {t["name"]: t for t in EXPECTED}
     assert set(got) == set(want), f"names differ: {sorted(set(got) ^ set(want))}"

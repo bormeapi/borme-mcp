@@ -210,6 +210,10 @@ holds no data; MCP directories build an image from its
   up to 200 insolvency notices, and `registry_stats` returns the latest
   publication date and, with a key, the parse completeness of the last 30
   publication days.
+- `search_events` with several act types makes one request per act type,
+  because `GET /v1/events` takes one act type per request, and merges the
+  answers: that merged page has no `next_cursor`. To page with `cursor`, ask
+  for one act type at a time.
 - It does not sign in with OAuth.
 
 With Docker:
@@ -257,6 +261,16 @@ CI fails while `tools.json` and the hosted server differ.
   filters (Pro plan and above).
 - `act_stats` - act counts by type, period and province, including mergers,
   spin-offs and capital increases (Pro plan and above).
+- `vat_check` - check an EU VAT number's validity for intra-EU transactions
+  according to VIES, on the check date it reports (Basic plan and above).
+- `company_grants` - the public aid awards that BDNS records for one
+  company (Basic plan and above).
+- `company_contracts` - one company's public contract awards from Spanish
+  and EU procurement notices (Basic plan and above).
+- `company_group` - one company's identified sole-shareholder network
+  (Pro plan and above).
+- `group_history` - the BORME events of every company in that network
+  (Pro plan and above).
 
 Each tool's description and parameter schema, as returned by `tools/list`,
 explain its parameters.

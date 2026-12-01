@@ -74,6 +74,9 @@ def clean(params):
 
 
 class Api:
+    # Tests pass an httpx.MockTransport; normal use leaves it None.
+    transport = None
+
     def __init__(self):
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
         key = os.environ.get("BORME_API_KEY", "").strip()
@@ -81,7 +84,8 @@ class Api:
             headers["X-API-Key"] = key
         self.has_key = bool(key)
         self.client = httpx.AsyncClient(base_url=API_BASE, headers=headers,
-                                        timeout=60, follow_redirects=True)
+                                        timeout=60, follow_redirects=True,
+                                        transport=self.transport)
 
     async def get(self, path, params=None):
         resp = await self.client.get(path, params=clean(params or {}))
@@ -99,24 +103,72 @@ class Api:
 
 # --- one handler per tool -------------------------------------------------
 
+def event_order(event):
+    return (event.get("date") or "", str(event.get("event_id") or ""))
+
+
+async def events_by_act_types(api, params, act_types, order):
+    """GET /v1/events for several act types.
+
+    REST /v1/events filters by one act type per request, so several act types
+    become one request each, merged by publication date in the requested
+    order, without duplicates, and cut to the limit. A merged page has no
+    next_cursor: narrow the filters, or ask for one act type at a time.
+    """
+    limit = int(params.get("limit") or 50)
+    pages = [await api.get("/v1/events", {**params, "act_type": t}) for t in act_types]
+    seen, events = set(), []
+    for page in pages:
+        for event in page.get("events") or []:
+            if event.get("event_id") not in seen:
+                seen.add(event.get("event_id"))
+                events.append(event)
+    events.sort(key=event_order, reverse=(order or "desc") != "asc")
+    more = len(events) > limit or any(p.get("has_more") for p in pages)
+    out = {key: value for key, value in pages[0].items()
+           if key not in ("events", "count", "next_cursor", "has_more")}
+    out.update({"count": min(len(events), limit), "events": events[:limit],
+                "next_cursor": None, "has_more": more})
+    if more:
+        out["note"] = ("several act types were merged from one request each; there "
+                       "is no next page: narrow the filters or ask for one act type "
+                       "at a time to page with cursor")
+    return out
+
+
 async def search_events(api, a):
     params = {
         "date_from": a.get("date_from"),
         "date_to": a.get("date_to"),
-        # REST takes several provinces separated by commas and repeats
-        # act_type for several act types.
+        # REST takes several provinces, and several CNAE version bases,
+        # separated by commas.
         "province": ",".join(a.get("provinces") or []) or None,
-        "act_type": a.get("act_types") or None,
         "company_name_contains": a.get("company_name_contains"),
+        "holder_kind": a.get("holder_kind"),
+        "cnae": a.get("cnae"),
+        "cnae_version": a.get("cnae_version"),
+        "include_inferred": a.get("include_inferred"),
+        "division": a.get("division"),
+        "cnae_version_basis": ",".join(a.get("cnae_version_basis") or []) or None,
+        "cursor": a.get("cursor"),
+        "order": a.get("order"),
         "limit": a.get("limit", 50),
     }
+    act_types = list(dict.fromkeys(a.get("act_types") or []))
+    if len(act_types) > 1:
+        if a.get("cursor"):
+            raise ValueError("cursor pages one act type at a time through the REST "
+                             "API: pass a single act type with cursor")
+        return await events_by_act_types(api, params, act_types, a.get("order"))
+    params["act_type"] = act_types[0] if act_types else None
     return await api.get("/v1/events", params)
 
 
 async def company_history(api, a):
     company = str(a["company"]).strip()
     page = {"limit": a.get("limit", 100), "offset": a.get("offset", 0),
-            "order": a.get("order", "desc")}
+            "order": a.get("order", "desc"),
+            "include_inferred": a.get("include_inferred")}
     return await company_request(api, company, "/events", page)
 
 
@@ -147,7 +199,8 @@ async def company_request(api, company, suffix="", params=None):
 
 
 async def company_snapshot(api, a):
-    return await company_request(api, a["company"])
+    return await company_request(api, a["company"], "",
+                                 {"include_inferred": a.get("include_inferred")})
 
 
 async def company_signals(api, a):
@@ -166,6 +219,8 @@ async def act_stats(api, a):
         "grain": a.get("grain", "month"),
         "date_from": a.get("date_from"), "date_to": a.get("date_to"),
         "limit": a.get("limit", 1000),
+        "sectors": ",".join(a.get("sectors") or []) or None,
+        "include_inferred": a.get("include_inferred"),
     })
 
 
@@ -193,10 +248,9 @@ async def daily_digest(api, a):
     if not day:
         day = (await api.get("/v1/health")).get("latest_publication")
     stats = await api.get("/v1/stats/daily", {"date_from": day, "date_to": day})
-    found = await api.get("/v1/events", {
-        "date_from": day, "date_to": day, "limit": 200,
-        "act_type": ["INSOLVENCY_DECLARATION", "INSOLVENCY_STATUS"],
-    })
+    found = await events_by_act_types(
+        api, {"date_from": day, "date_to": day, "limit": 200},
+        ["INSOLVENCY_DECLARATION", "INSOLVENCY_STATUS"], "desc")
     # The REST API has no per-day breakdown by event type or province, so
     # this digest carries the day's totals and its insolvency notices only.
     days = stats.get("days") or []
@@ -213,6 +267,42 @@ async def daily_digest(api, a):
         ],
         "tier": stats.get("tier"),
     }
+
+
+async def vat_check(api, a):
+    return await api.get(f"/v1/vat/{seg(str(a['vat_number']).strip())}")
+
+
+async def company_grants(api, a):
+    # REST repeats instrument for several instruments.
+    return await company_request(api, a["company"], "/grants", {
+        "instrument": a.get("instrument") or None,
+        "date_from": a.get("date_from"), "date_to": a.get("date_to"),
+        "limit": a.get("limit", 50), "offset": a.get("offset", 0),
+    })
+
+
+async def company_contracts(api, a):
+    return await company_request(api, a["company"], "/contracts", {
+        "date_from": a.get("date_from"), "date_to": a.get("date_to"),
+        "source": a.get("source"), "min_amount": a.get("min_amount"),
+        "limit": a.get("limit", 50), "offset": a.get("offset", 0),
+    })
+
+
+async def company_group(api, a):
+    return await company_request(api, a["company"], "/group", {
+        "include_directors": bool(a.get("include_directors", False)),
+    })
+
+
+async def group_history(api, a):
+    return await company_request(api, a["company"], "/group/events", {
+        # REST takes several act types separated by commas here.
+        "act_type": ",".join(a.get("act_types") or []) or None,
+        "date_from": a.get("date_from"), "date_to": a.get("date_to"),
+        "limit": a.get("limit", 50), "offset": a.get("offset", 0),
+    })
 
 
 async def search_companies(api, a):
@@ -262,6 +352,11 @@ HANDLERS = {
     "search_companies": search_companies,
     "list_act_types": list_act_types,
     "registry_stats": registry_stats,
+    "vat_check": vat_check,
+    "company_grants": company_grants,
+    "company_contracts": company_contracts,
+    "company_group": company_group,
+    "group_history": group_history,
 }
 
 

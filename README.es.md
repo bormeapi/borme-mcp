@@ -223,6 +223,10 @@ herramientas.
   `registry_stats` devuelve la fecha de la última publicación y, con clave,
   el grado de estructuración del texto en los últimos 30 días de
   publicación.
+- `search_events` con varios tipos de acto hace una petición por tipo, porque
+  `GET /v1/events` admite un solo tipo de acto por petición, y combina las
+  respuestas: esa página combinada no tiene `next_cursor`. Para paginar con
+  `cursor`, pida un solo tipo de acto cada vez.
 - No inicia sesión mediante OAuth.
 
 Con Docker:
@@ -271,6 +275,18 @@ coincidan.
   fecha y tipo (plan Pro o superior).
 - `act_stats`: recuentos de actos por tipo, periodo y provincia, incluidas
   fusiones, escisiones y ampliaciones de capital (plan Pro o superior).
+- `vat_check`: consulta la validez de un número de IVA de la UE (NIF-IVA)
+  para operaciones intracomunitarias según VIES, en la fecha de comprobación
+  indicada (plan Basic o superior).
+- `company_grants`: las concesiones de ayudas públicas que constan en la BDNS
+  para una sociedad (plan Basic o superior).
+- `company_contracts`: las adjudicaciones de contratos públicos a una
+  sociedad, recogidas en anuncios de contratación pública de España y de la
+  UE (plan Basic o superior).
+- `company_group`: la red identificada de sociedades vinculadas a una
+  sociedad por relaciones de socio único (plan Pro o superior).
+- `group_history`: los anuncios del BORME de todas las sociedades de esa red
+  (plan Pro o superior).
 
 La descripción y el esquema de parámetros de cada herramienta, tal como los
 devuelve `tools/list`, explican sus parámetros. Están en inglés.

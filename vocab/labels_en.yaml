@@ -78,8 +78,10 @@ act_types:
   # "Reapertura hoja registral".
   REGISTRY_SHEET_REOPENED: "Reopening of the registry sheet"
   # "Adaptación Ley 2/95", "Adaptación Ley 44/2015" and the bare "Adaptación
-  # de sociedad": one enum for several laws, so the label names none.
-  LEGAL_ADAPTATION: "Adaptation of the articles to new legislation"
+  # de sociedad": one enum for several laws, so the label names none. "Of the
+  # company", not "of the articles" (2026-12-01): under DT 2.2 of Ley 2/95 the
+  # registrar only notes that the existing articles already comply.
+  LEGAL_ADAPTATION: "Adaptation of the company to new legislation"
   COMPANY_WEBSITE: "Company website"
   FOREIGN_BRANCH_FIRST: "First branch of a foreign company"
   # "Cierre provisional hoja registral ..." in its three published variants.

@@ -100,6 +100,13 @@
 - es: "Adaptación Ley 2/95"
   en: LEGAL_ADAPTATION
   style: noarg
+  # One enum for several laws (Ley 2/95, Ley 44/2015 de sociedades laborales,
+  # the bare "Adaptacion de sociedad"), so the name shown names none: an
+  # adaptation to Ley 44/2015 was shown as "Adaptación Ley 2/95" until
+  # 2026-12-01. It names the company, not its articles: under DT 2.2 of Ley
+  # 2/95 the registrar only notes that the existing articles already comply.
+  # act_type_raw keeps the header as printed.
+  label: "Adaptación de la sociedad a la nueva legislación"
   variants: ["Adaptación Ley 44/2015", "Adaptacion de sociedad", "Adaptada segun D.T. 2 apartado 2 Ley 2/95"]
 - es: "Página web de la sociedad"
   en: COMPANY_WEBSITE

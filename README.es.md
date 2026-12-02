@@ -225,8 +225,10 @@ herramientas.
   publicación.
 - `search_events` con varios tipos de acto hace una petición por tipo, porque
   `GET /v1/events` admite un solo tipo de acto por petición, y combina las
-  respuestas: esa página combinada no tiene `next_cursor`. Para paginar con
-  `cursor`, pida un solo tipo de acto cada vez.
+  respuestas: esa página combinada no tiene `next_cursor`. Cada una de esas
+  peticiones cuenta en la cuota diaria de su plan, de modo que una llamada con
+  tres tipos de acto consume tres peticiones. Para paginar con `cursor`, pida
+  un solo tipo de acto cada vez.
 - No inicia sesión mediante OAuth.
 
 Con Docker:

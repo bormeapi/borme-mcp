@@ -212,8 +212,9 @@ holds no data; MCP directories build an image from its
   publication days.
 - `search_events` with several act types makes one request per act type,
   because `GET /v1/events` takes one act type per request, and merges the
-  answers: that merged page has no `next_cursor`. To page with `cursor`, ask
-  for one act type at a time.
+  answers: that merged page has no `next_cursor`. Each of those requests
+  counts against your plan's daily quota, so a call with three act types
+  uses three requests. To page with `cursor`, ask for one act type at a time.
 - It does not sign in with OAuth.
 
 With Docker:

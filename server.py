@@ -29,7 +29,7 @@ from mcp.server.models import InitializationOptions
 
 import prompts
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 HERE = Path(__file__).resolve().parent
 SPEC = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
 TOOLS = {t["name"]: t for t in SPEC["tools"]}

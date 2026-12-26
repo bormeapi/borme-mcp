@@ -6,8 +6,10 @@ description: Responde preguntas sobre sociedades y empresas españolas a partir 
 # BORME - el Boletín Oficial del Registro Mercantil
 
 El servidor MCP `borme` contiene los anuncios de sociedades de la sección A del
-BORME desde 2009, convertidos en eventos tipados, y ofrece además consultas por
-NIF y por marca. Esta skill indica qué herramienta llamar, cómo encadenarlas y
+BORME desde 2009, convertidos en eventos tipados, y ofrece además búsquedas por
+NIF y por marca, comprobaciones de números de IVA de la UE y consultas sobre
+adjudicaciones de contratos públicos y concesiones de ayudas públicas. Esta
+skill indica qué herramienta llamar, cómo encadenarlas y
 cómo presentar lo que devuelven. La descripción y el esquema de parámetros de
 cada herramienta explican sus parámetros; léalos también.
 
@@ -38,11 +40,18 @@ anteriores y no responda de memoria.
 
 - **Sin clave (free):** `search_events`, `company_history` y `daily_digest`
   sobre los últimos 7 días; `search_companies` (primeros 5 resultados);
-  `list_act_types` y `registry_stats`. 50 llamadas al día por dirección IP.
-- **basic:** los últimos 365 días, más `company_by_nif`, `brand_owner` y
-  `company_brands`.
-- **pro:** todo lo de basic, con todo el histórico desde 2009.
-- **risk:** todo lo de pro, más `recent_signals`.
+  `list_act_types`, `registry_stats` y `account_status`. 50 llamadas al día
+  por dirección IP.
+- **basic:** los últimos 365 días, más `company_by_nif`, `brand_owner`,
+  `company_brands`, `company_snapshot`, `company_contracts`,
+  `company_grants` y `vat_check`.
+- **pro:** todo lo de basic, con todo el histórico desde 2009, más
+  `company_signals`, `act_stats`, `company_group` y `group_history`.
+- **risk:** todo lo de pro, más `recent_signals` y las señales
+  `CONSOLIDATION` y `PE_ENTRY` en `company_signals`.
+
+En todos los planes, las llamadas a `list_act_types`, `registry_stats` y
+`account_status` no consumen cuota diaria.
 
 Si la respuesta trae `plan_window`, se aplicó la ventana del plan
 (`company_history` lo incluye en todas las respuestas de los planes free y
@@ -53,12 +62,16 @@ igual- ni tome un resultado vacío como prueba de que antes no pasó nada.
 
 Un rechazo que nombra un plan, o que indica que los anuncios de la sociedad
 quedan fuera de la ventana, no es un fallo del servidor: transmita su mensaje,
-indique qué plan lo cubre y no reintente.
+indique qué plan lo cubre y no reintente. `account_status` muestra el plan, lo
+que queda de la cuota de hoy y el estado de la clave.
 
 ## Qué herramienta usar
 
 - **«¿Cuántos datos hay? ¿Están al día?»** → `registry_stats`. Llámela antes
   de fiarse de un filtro de fechas para un periodo poco habitual.
+- **«¿Qué plan tengo, cuántas peticiones me quedan hoy, sigue siendo válida mi
+  clave?»** → `account_status`. Llámela también tras un error `KEY_REJECTED`,
+  `PLAN_REQUIRED` o `QUOTA_EXCEEDED` y antes de una serie larga de llamadas.
 - **Un nombre de sociedad** → primero `search_companies` y, después,
   `company_history` con el slug de la sociedad a la que se refiere el usuario.
   Una coincidencia `fuzzy` es una pista, no una identificación; dígalo.
@@ -66,6 +79,27 @@ indique qué plan lo cubre y no reintente.
   tiene el nombre, use antes `search_companies`. Si `company_history` recibe un
   nombre y devuelve una lista de slugs candidatos, muéstrela y deje que el
   usuario elija; no escoja usted.
+- **La ficha de una sociedad** (estado, cargos según los actos
+  publicados, socio único tal como se publicó, capital, domicilio y NIF con su
+  fuente) → `company_snapshot`. Los cargos no son una lista verificada de
+  cargos vigentes; para los actos con su fecha, use `company_history`.
+- **Las señales de riesgo de una sociedad** → `company_signals`. Que no haya
+  señales no prueba que su situación sea buena.
+- **Las sociedades vinculadas a otra por relaciones de socio único** →
+  `company_group`; los eventos del BORME de todas ellas → `group_history`. Los
+  vínculos proceden de publicaciones del BORME y no acreditan la titularidad
+  actual, el control ni la existencia de un grupo en sentido legal.
+- **Los contratos públicos adjudicados a una sociedad** → `company_contracts`.
+- **Las ayudas públicas concedidas a una sociedad** → `company_grants`. Solo el
+  instrumento `subsidy` es una subvención: en un préstamo, el importe es el
+  principal prestado; en una garantía, el importe garantizado. No los sume.
+- **Cuántas fusiones, constituciones u otros actos hay por mes, trimestre o
+  año** → `act_stats`. `companies` cuenta las sociedades distintas de cada
+  fila, así que no sume las filas.
+- **Si un número de IVA de la UE (NIF-IVA) consta como válido en VIES para
+  operaciones intracomunitarias** → `vat_check`. Indique la fecha de la
+  comprobación (`request_date`). No identifica al titular, y un resultado
+  negativo no dice nada sobre el NIF español.
 - **Eventos de muchas sociedades** (por fecha, provincia, tipo de acto o parte
   del nombre) → `search_events`.
 - **«¿Qué se publicó en el BORME el día X?»** → `daily_digest`.
@@ -78,8 +112,8 @@ indique qué plan lo cubre y no reintente.
 - **Las últimas señales de riesgo** (declaraciones de concurso, sociedades
   fénix, ceses masivos de cargos, sociedades incluidas en el listado de
   deudores de la AEAT) → `recent_signals`. Devuelve una muestra, como máximo
-  10 filas de los últimos 7 días de publicación: no la presente nunca como una
-  lista completa.
+  10 filas de los últimos 7 días: no la presente nunca como una lista
+  completa.
 
 ## Filtros que funcionan a la primera
 
@@ -108,12 +142,13 @@ indique qué plan lo cubre y no reintente.
   palabra muy común coincide con miles de sociedades; entonces
   `company_name_match` avisa de que la respuesta es parcial. Acote la búsqueda
   con una provincia o un rango de fechas.
-- **En `search_events`, `count` es el número de eventos de esta respuesta, no
-  un total.** La herramienta devuelve los `limit` eventos más recientes (50
-  por defecto, 200 como máximo) y no tiene `offset`. Si `count` es igual a
-  `limit`, hay más: para contar un periodo, divida el rango de fechas (día a
-  día si hace falta) hasta que cada llamada devuelva menos de `limit`, y sume.
-  Los totales nacionales por tipo de acto de un día están en `daily_digest`.
+- **En `search_events`, `count` es el número de eventos de esta página, no un
+  total.** La herramienta devuelve hasta `limit` eventos (50 por defecto, 200
+  como máximo), del más reciente al más antiguo salvo que `order` sea `asc`.
+  Mientras `has_more` sea `true`, pase `next_cursor` como `cursor` para obtener
+  la página siguiente; para contar los eventos de un periodo, sume el `count`
+  de todas las páginas. Los totales nacionales por tipo de acto de un día están
+  en `daily_digest`.
 - `company_history` pagina con `offset` y devuelve `next_offset`.
 
 ## Presentarlo con fidelidad
@@ -158,8 +193,8 @@ indique qué plan lo cubre y no reintente.
   o que «debe» impuestos; cite los actos en que se basa la alerta y sus
   fechas.
 - **Las cifras de `registry_stats` proceden de la última instantánea horaria;
-  si no hay ninguna disponible, se utilizan estimaciones del planificador de
-  PostgreSQL.** La respuesta no indica cuál de estas fuentes se ha utilizado ni
+  si falta el valor de alguna en la instantánea o no se puede leer, se utiliza
+  una estimación del planificador de la base de datos.** La respuesta no indica cuál de estas fuentes se ha utilizado ni
   incluye la fecha y hora de la instantánea. Explique estas limitaciones al
   presentar las cifras; no las describa como recuentos en tiempo real ni les
   atribuya una fecha y hora concretas.

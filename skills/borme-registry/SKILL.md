@@ -6,7 +6,8 @@ description: Answer questions about Spanish companies from the official commerci
 # BORME - the gazette of Spain's commercial registry
 
 The `borme` MCP server holds the company notices of BORME Section A since
-2009, parsed into typed events, plus tax-ID and trademark lookups. This
+2009, parsed into typed events, plus tax-ID and trademark lookups, EU VAT
+number checks, and searches for public contract awards and public aid. This
 skill says which tool to call, how to chain them, and how to report what comes
 back. Each tool's description and parameter schema explain its parameters;
 read them too.
@@ -37,11 +38,18 @@ memory.
 
 - **No key (free):** `search_events`, `company_history` and `daily_digest`
   over the last 7 days; `search_companies` (first 5 results);
-  `list_act_types` and `registry_stats`. 50 calls a day per IP address.
-- **basic:** the last 365 days, plus `company_by_nif`, `brand_owner` and
-  `company_brands`.
-- **pro:** everything in basic, with the full history back to 2009.
-- **risk:** everything in pro, plus `recent_signals`.
+  `list_act_types`, `registry_stats` and `account_status`. 50 calls a day per
+  IP address.
+- **basic:** the last 365 days, plus `company_by_nif`, `brand_owner`,
+  `company_brands`, `company_snapshot`, `company_contracts`,
+  `company_grants` and `vat_check`.
+- **pro:** everything in basic, with the full history back to 2009, plus
+  `company_signals`, `act_stats`, `company_group` and `group_history`.
+- **risk:** everything in pro, plus `recent_signals` and the
+  `CONSOLIDATION` and `PE_ENTRY` signals in `company_signals`.
+
+On every plan, calls to `list_act_types`, `registry_stats` and
+`account_status` do not count against the daily quota.
 
 When an answer carries `plan_window`, the plan's window was applied
 (`company_history` carries it on every free or basic answer). Tell the user
@@ -52,12 +60,16 @@ nothing happened earlier.
 
 A refusal that names a plan, or says a company's notices lie outside the
 window, is not a server failure: relay its message, say which plan covers it,
-and do not retry.
+and do not retry. `account_status` shows the plan, what is left of today's
+quota and the state of the key.
 
 ## Pick the tool
 
 - **"How much data is there / how fresh is it?"** → `registry_stats`. Call it
   before you trust a date filter for an unusual period.
+- **"What plan am I on, how many requests are left today, is my key still
+  valid?"** → `account_status`. Call it too after a `KEY_REJECTED`,
+  `PLAN_REQUIRED` or `QUOTA_EXCEEDED` error and before a long run of calls.
 - **A company name** → `search_companies` first, then `company_history` with
   the slug of the company the user means. A `fuzzy` match is a lead, not an
   identification; say so.
@@ -65,6 +77,27 @@ and do not retry.
   a name, use `search_companies` first. If `company_history` is given a name
   and returns a list of candidate slugs, show them and let the user choose; do
   not pick one yourself.
+- **A company's profile** (status, officer roles taken from the published
+  acts, sole shareholder as named in the published notice, capital, address,
+  NIF with its source) → `company_snapshot`. The officer roles are not a verified list of
+  current officers; for dated acts use `company_history`.
+- **One company's risk signals** → `company_signals`. No signals is not proof
+  of good health.
+- **Companies linked to one company through sole shareholders** →
+  `company_group`; the BORME events of all of them → `group_history`. The
+  links come from BORME publications and do not establish current ownership,
+  control or a legal group.
+- **Public contracts a company has won** → `company_contracts`.
+- **Public aid a company has been granted** → `company_grants`. Only the
+  instrument `subsidy` is a grant: for a loan the amount is the principal
+  lent, for a guarantee the amount guaranteed. Do not add them up.
+- **How many mergers, incorporations or other acts per month, quarter or
+  year** → `act_stats`. `companies` counts distinct companies in each row, so
+  do not add rows up.
+- **Whether VIES reports an EU VAT number as valid for intra-EU
+  transactions** → `vat_check`. Give the date of the check (`request_date`).
+  It does not identify the holder, and a negative result says nothing about
+  the Spanish tax ID.
 - **Events across many companies** (by date, province, event type, or a
   substring of the company name) → `search_events`.
 - **"What happened in BORME on day X?"** → `daily_digest`.
@@ -76,7 +109,7 @@ and do not retry.
   `company_brands` with the slug.
 - **Latest risk signals** (insolvency declarations, phoenix companies, mass
   officer exits, AEAT debtor-list entries) → `recent_signals`. It returns a
-  sample, at most 10 rows from the last 7 publication days: never present it
+  sample, at most 10 rows from the last 7 days: never present it
   as a complete list.
 
 ## Filters that work first time
@@ -103,12 +136,12 @@ and do not retry.
 - **Name search** needs at least three letters or digits. A very common word
   matches thousands of companies; `company_name_match` then says the answer
   is partial. Narrow the search with a province or a date range.
-- **`count` in `search_events` is the size of this answer, not a total.** The
-  tool returns the newest `limit` events (default 50, at most 200) and has no
-  `offset`. When `count` equals `limit` there are more: to count a period,
-  split the date range (day by day if needed) until every call returns fewer
-  than `limit`, then add up. National totals per event type for one day are
-  in `daily_digest`.
+- **`count` in `search_events` is the size of this page, not a total.** The
+  tool returns up to `limit` events (default 50, at most 200), newest first
+  unless `order` is `asc`. While `has_more` is true, pass `next_cursor` as
+  `cursor` for the next page; to count the events of a period, add up the
+  `count` of every page. National totals per event type for one day are in
+  `daily_digest`.
 - `company_history` pages with `offset` and returns `next_offset`.
 
 ## Report it faithfully
@@ -148,8 +181,9 @@ and do not retry.
   possible phoenix company" or "appeared on the AEAT debtor list of <year>",
   never that it "is" a phoenix company or "owes" tax; name the events behind
   the flag and their dates.
-- **Counts from `registry_stats` come from the latest hourly snapshot, with
-  planner estimates as a fallback if no snapshot exists.** The response does
+- **Counts from `registry_stats` come from the latest hourly snapshot; each
+  falls back to a planner estimate if its snapshot value is missing or
+  unreadable.** The response does
   not identify which source was used or provide a snapshot timestamp. Explain
   these limits when presenting the counts; do not describe them as live counts
   or assign them a specific timestamp.

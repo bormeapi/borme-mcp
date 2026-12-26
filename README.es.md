@@ -210,8 +210,8 @@ Cada llamada a una herramienta realiza una o varias peticiones a
 crean una imagen a partir de su [Dockerfile](Dockerfile) para listar las
 herramientas.
 
-- `account_status` está en la rama `main`, pero no en la versión v2.2.0, que
-  incluye las otras 18 herramientas.
+- La versión v2.3.0 incluye las 19 herramientas del servidor alojado; la v2.2.0
+  tiene 18, sin `account_status`.
 - Para listar las herramientas no necesita clave ni conexión a la red.
 - Para llamar a una herramienta necesita una clave de API, salvo con
   `list_act_types`, `registry_stats` y `account_status`: a diferencia del

@@ -199,8 +199,8 @@ call makes one or more requests to `https://api.bormeapi.com/v1/...`. It
 holds no data; MCP directories build an image from its
 [Dockerfile](Dockerfile) to list the tools.
 
-- `account_status` is on the `main` branch but not in release v2.2.0, which
-  has the other 18 tools.
+- Release v2.3.0 includes all 19 tools of the hosted server; v2.2.0 has 18,
+  without `account_status`.
 - Listing the tools needs no key and no network.
 - Calling a tool needs an API key for every tool except `list_act_types`,
   `registry_stats` and `account_status`: the REST API, unlike the hosted MCP

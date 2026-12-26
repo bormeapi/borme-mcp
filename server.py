@@ -338,6 +338,10 @@ async def registry_stats(api, a):
     return report
 
 
+async def account_status(api, a):
+    return await api.get("/v1/account")
+
+
 HANDLERS = {
     "search_events": search_events,
     "company_history": company_history,
@@ -352,6 +356,7 @@ HANDLERS = {
     "search_companies": search_companies,
     "list_act_types": list_act_types,
     "registry_stats": registry_stats,
+    "account_status": account_status,
     "vat_check": vat_check,
     "company_grants": company_grants,
     "company_contracts": company_contracts,

@@ -199,10 +199,12 @@ call makes one or more requests to `https://api.bormeapi.com/v1/...`. It
 holds no data; MCP directories build an image from its
 [Dockerfile](Dockerfile) to list the tools.
 
+- `account_status` is on the `main` branch but not in release v2.2.0, which
+  has the other 18 tools.
 - Listing the tools needs no key and no network.
-- Calling a tool needs an API key for every tool except `list_act_types` and
-  `registry_stats`: the REST API, unlike the hosted MCP server, has no keyless
-  free plan. Your free key is in your
+- Calling a tool needs an API key for every tool except `list_act_types`,
+  `registry_stats` and `account_status`: the REST API, unlike the hosted MCP
+  server, has no keyless free plan. Your free key is in your
   [account](https://bormeapi.com/account). Set it as `BORME_API_KEY`.
 - `daily_digest` and `registry_stats` return fewer fields than on the hosted
   server, because the REST API has no single endpoint for them:
@@ -256,6 +258,10 @@ CI fails while `tools.json` and the hosted server differ.
 - `list_act_types` - the act types, with their English labels and the
   original Spanish headings.
 - `registry_stats` - size and coverage of the registry data.
+- `account_status` - your own plan, today's quota and what is left of it, and
+  your API key's state and expiry date. For an expired, revoked or disabled
+  key, the response reports the key's state (and the expiry or revocation
+  date, when available) instead of returning an error.
 - `company_snapshot` - a company profile with officers, sole shareholder and
   capital (Basic plan and above).
 - `company_signals` - one company's derived signals, with date and type
@@ -332,8 +338,10 @@ One resource template takes a company slug:
 
 The MCP server uses the same key and the same daily quota as the REST API.
 Each tool call counts as one request against the daily quota of your key (or,
-without a key, of your IP address). Results are capped per call (for example,
-200 events); page with `offset` where a tool offers it.
+without a key, of your IP address). On the hosted server, calls to
+`list_act_types`, `registry_stats` and `account_status` are not counted.
+Results are capped per call (for example, 200 events); page with `offset`
+where a tool offers it.
 
 Plans and prices: [bormeapi.com/#pricing](https://bormeapi.com/#pricing).
 

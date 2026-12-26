@@ -210,12 +210,14 @@ Cada llamada a una herramienta realiza una o varias peticiones a
 crean una imagen a partir de su [Dockerfile](Dockerfile) para listar las
 herramientas.
 
+- `account_status` está en la rama `main`, pero no en la versión v2.2.0, que
+  incluye las otras 18 herramientas.
 - Para listar las herramientas no necesita clave ni conexión a la red.
 - Para llamar a una herramienta necesita una clave de API, salvo con
-  `list_act_types` y `registry_stats`: a diferencia del servidor MCP alojado,
-  la API REST no ofrece un plan gratuito sin clave. Su clave gratuita está en
-  su [cuenta](https://bormeapi.com/es/account). Indíquela en
-  `BORME_API_KEY`.
+  `list_act_types`, `registry_stats` y `account_status`: a diferencia del
+  servidor MCP alojado, la API REST no ofrece un plan gratuito sin clave. Su
+  clave gratuita está en su [cuenta](https://bormeapi.com/es/account).
+  Indíquela en `BORME_API_KEY`.
 - `daily_digest` y `registry_stats` devuelven menos campos que en el servidor
   alojado, porque la API REST no tiene un único endpoint que
   los proporcione: `daily_digest` devuelve el número de eventos del día, el
@@ -271,6 +273,11 @@ coincidan.
 - `list_act_types`: los tipos de acto, con su etiqueta en inglés y el
   epígrafe original en español.
 - `registry_stats`: tamaño y cobertura de los datos del registro.
+- `account_status`: su plan, la cuota de hoy y lo que queda de ella, y el
+  estado y la fecha de caducidad de su clave de API. Si la clave ha caducado,
+  se ha revocado o está desactivada, la respuesta indica el estado de la clave
+  (y la fecha de caducidad o de revocación, si está disponible) en lugar de un
+  error.
 - `company_snapshot`: la ficha de la sociedad con administradores y otros
   cargos, socio único y capital (plan Basic o superior).
 - `company_signals`: las señales derivadas de una sociedad, con filtros por
@@ -357,9 +364,10 @@ Una plantilla de recurso recibe el slug de una sociedad:
 
 El servidor MCP utiliza la misma clave y la misma cuota diaria que la API
 REST. Cada llamada a una herramienta cuenta como una petición en la cuota
-diaria de su clave (o, sin clave, de su dirección IP). Los resultados tienen
-un máximo por llamada (por ejemplo, 200 eventos); pagine con `offset` cuando
-la herramienta lo ofrezca.
+diaria de su clave (o, sin clave, de su dirección IP). En el servidor
+alojado, las llamadas a `list_act_types`, `registry_stats` y `account_status`
+no consumen cuota. Los resultados tienen un máximo por llamada (por ejemplo,
+200 eventos); pagine con `offset` cuando la herramienta lo ofrezca.
 
 Planes y precios: [bormeapi.com/es#precios](https://bormeapi.com/es#precios).
 

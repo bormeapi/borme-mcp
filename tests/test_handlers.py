@@ -71,7 +71,7 @@ def check(name, args, path, query):
 
 def main():
     assert set(server.HANDLERS) == set(server.TOOLS), sorted(set(server.HANDLERS) ^ set(server.TOOLS))
-    assert len(server.TOOLS) == 18, len(server.TOOLS)
+    assert len(server.TOOLS) == 19, len(server.TOOLS)
 
     # The five tools added with the hosted server's 18-tool list.
     check("vat_check", {"vat_number": " ESB12345678 "}, "/v1/vat/ESB12345678", [])
@@ -96,6 +96,8 @@ def main():
           "/v1/companies/acme-sl/group/events",
           [("act_type", "MERGER_BY_ABSORPTION,SEGREGATION"), ("limit", "50"),
            ("offset", "50")])
+
+    check("account_status", {}, "/v1/account", [])
 
     # A name instead of a slug: the slug request misses, the name search
     # finds one company, and the request is repeated on its slug.

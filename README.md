@@ -8,7 +8,7 @@
 Connect Microsoft Copilot, Claude, ChatGPT, Cursor, VS Code or any MCP client
 to the hosted **BORME API** MCP server: Spanish commercial-registry data
 published in the BORME (Boletín Oficial del Registro Mercantil), with more
-than 9.6 million events since 2009, company histories, company search by name,
+than 9.7 million events since 2009, company histories, company search by name,
 NIF lookup, trademarks and trading names, and risk signals.
 
 The server is hosted at `mcp.bormeapi.com`; there is nothing to install or
@@ -20,6 +20,62 @@ endpoints, for clients that only start servers over stdio.
 The full guide, kept up to date, is at
 [bormeapi.com/mcp](https://bormeapi.com/mcp). If this README and that page
 ever disagree, the page is right.
+
+## En español
+
+**BORME API** es un servicio independiente que conecta Claude, ChatGPT y otros
+asistentes de IA con los actos inscritos en el Registro Mercantil y publicados
+en el BORME desde 2009: más de 9,7 millones de eventos. El servidor está
+alojado en `mcp.bormeapi.com`; no tiene que instalar ningún programa en su
+equipo. Ofrece 19 herramientas de solo lectura, con las que puede buscar
+sociedades por nombre o NIF y consultar su historial de actos, administradores,
+marcas, contratos públicos, ayudas públicas y señales de riesgo. Las
+herramientas disponibles dependen de su plan.
+
+**Plan gratuito:** 50 peticiones al día, eventos de los últimos 7 días y los
+5 primeros resultados de cada búsqueda por nombre. No incluye la búsqueda por
+NIF, la ficha de la sociedad (administradores y otros cargos, socio único y
+capital), las marcas, los contratos públicos, las ayudas públicas ni las
+señales de riesgo, que requieren un plan de pago. Tampoco se muestran los
+nombres de personas físicas ni la calle y el número del domicilio social. Puede
+usar este plan sin clave en `https://mcp.bormeapi.com/mcp` o con una
+[cuenta gratuita](https://bormeapi.com/es/account).
+
+**Claude (claude.ai):**
+
+1. Vaya a Customize > Connectors > Add custom connector.
+2. Indique `https://mcp.bormeapi.com/mcp/oauth` como URL del servidor. Mantenga
+   las opciones de inicio de sesión que proponga Claude y pulse Add.
+3. Inicie sesión con el enlace que le enviamos por correo electrónico y pulse
+   Allow (Permitir, si la página se muestra en español).
+
+En los planes Team y Enterprise, un propietario añade el conector en
+Organization settings.
+
+**ChatGPT (versión web):**
+
+1. Vaya a Plugins, pulse el botón **+** y elija Add custom MCP server.
+2. Escriba un nombre, indique `https://mcp.bormeapi.com/mcp/oauth` en Server
+   URL y elija OAuth como método de autenticación.
+3. Lea el aviso de riesgo, marque «I understand and want to continue» y pulse
+   Create as a plugin.
+4. Abra el plugin, que aparece entre sus plugins personales o en el espacio de
+   trabajo donde lo creó, y pulse el botón **+** para instalarlo.
+5. Abra una conversación nueva, escriba `@` y seleccione el plugin. Si ve por
+   separado las opciones Chat y Work, elija antes Work.
+
+ChatGPT puede pedirle que inicie sesión al crear o instalar el plugin, o la
+primera vez que lo use. Cuando lo haga, inicie sesión en su cuenta de BORME API
+con el enlace que le enviamos por correo electrónico y pulse Allow (Permitir,
+si la página se muestra en español).
+
+Los pasos de ChatGPT siguen la documentación de OpenAI. Según OpenAI, las
+conexiones a servidores MCP personalizados están disponibles en ChatGPT Business, Enterprise
+y Edu. En Business solo pueden añadirlas los administradores y propietarios; en
+Enterprise y Edu, los demás miembros necesitan el permiso de un administrador.
+
+Guía completa: [README.es.md](README.es.md) y
+[bormeapi.com/es/mcp](https://bormeapi.com/es/mcp).
 
 ## Two ways to connect
 
@@ -79,11 +135,30 @@ if you do not see that section, use the Claude Desktop setup below.
 
 ### ChatGPT (OAuth)
 
-ChatGPT's custom connectors cannot send an API-key header. Add a custom
-connector with `https://mcp.bormeapi.com/mcp/oauth` as the server URL and
-sign in with your BORME API account. The screens and their names may differ
-from Claude.ai's. Without OAuth, ChatGPT can use `https://mcp.bormeapi.com/mcp`
-only without a key, on the free plan.
+ChatGPT's custom MCP connections cannot send an API-key header, so use OAuth:
+
+1. In ChatGPT on the web, open Plugins, select the plus button, then Add
+   custom MCP server.
+2. Enter a name, enter `https://mcp.bormeapi.com/mcp/oauth` as the Server URL
+   and choose OAuth as the authentication method.
+3. Read the risk warning, select "I understand and want to continue", then
+   select Create as a plugin.
+4. Open the new plugin, which appears in your personal plugins or in the
+   workspace where you created it, and select the plus button to install it.
+5. Start a new conversation, type `@` and select the plugin. If you see
+   separate Chat and Work options, select Work first.
+
+ChatGPT may ask you to sign in when you create or install the plugin, or the
+first time you use it. When it does, sign in to your BORME API account with the
+link we email you, then select Allow.
+
+These steps follow OpenAI's documentation. According to OpenAI, connections to
+custom MCP servers are available in ChatGPT Business, Enterprise and Edu. On
+Business, only admins and owners can add one; on Enterprise and Edu, other
+members need permission from an admin.
+
+Without OAuth, ChatGPT can use `https://mcp.bormeapi.com/mcp` only without a
+key, on the free plan.
 
 ### Microsoft Copilot Studio and Microsoft 365 Copilot (API key)
 
@@ -331,6 +406,8 @@ One resource template takes a company slug:
 - **No key or free key:** 50 requests a day, events from the last 7 days,
   company search by name (first 5 results), company histories and daily
   digests within those 7 days, the act-type list and registry statistics.
+  Natural persons' names and the street and number of the registered office
+  are not shown.
 - **Basic:** 5,000 requests a day, 365 days of history, NIF lookup, the NIF
   on company search results, trademarks and trading names.
 - **Pro:** 50,000 requests a day and the full history since 2009.
@@ -347,7 +424,7 @@ Plans and prices: [bormeapi.com/#pricing](https://bormeapi.com/#pricing).
 
 ## Data
 
-- More than 9.6 million events since 2009 from BORME-A (acts registered in
+- More than 9.7 million events since 2009 from BORME-A (acts registered in
   the Registro Mercantil), updated every publication day.
 - Results are based on published BORME notices and other public data.
   Associations involving trademarks or NIFs are data matches and do not
@@ -356,6 +433,17 @@ Plans and prices: [bormeapi.com/#pricing](https://bormeapi.com/#pricing).
   notices published before 2009.
 
 ## In this repository
+
+- [`vocab/`](vocab/) - the act-type vocabulary: each enum with its Spanish
+  heading and English label.
+- [`server.py`](server.py), [`prompts.py`](prompts.py),
+  [`tools.json`](tools.json) and the [`Dockerfile`](Dockerfile) - the local
+  stdio server described above, with its prompts, resources and resource
+  template;
+  [`scripts/update_tools.py`](scripts/update_tools.py) regenerates
+  `tools.json` from the hosted server.
+
+### Agent skill
 
 - [`skills/borme-registry`](skills/borme-registry/SKILL.md) - an
   [Agent Skill](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
@@ -370,19 +458,12 @@ Plans and prices: [bormeapi.com/#pricing](https://bormeapi.com/#pricing).
   ```
 
   The skill needs the MCP server to be connected.
-- [`vocab/`](vocab/) - the act-type vocabulary: each enum with its Spanish
-  heading and English label.
-- [`server.py`](server.py), [`prompts.py`](prompts.py),
-  [`tools.json`](tools.json) and the [`Dockerfile`](Dockerfile) - the local
-  stdio server described above, with its prompts, resources and resource
-  template;
-  [`scripts/update_tools.py`](scripts/update_tools.py) regenerates
-  `tools.json` from the hosted server.
 
 ## Related
 
 - MCP guide: [bormeapi.com/mcp](https://bormeapi.com/mcp)
 - REST API docs: [api.bormeapi.com/docs](https://api.bormeapi.com/docs)
+- REST API clients for Python and TypeScript: [bormeapi.com/sdk](https://bormeapi.com/sdk)
 - Apify actor: [Spain Company Registry - BORME Events](https://apify.com/zon4a/spain-company-registry-borme-events)
 - This repository: [github.com/bormeapi/borme-mcp](https://github.com/bormeapi/borme-mcp)
 
@@ -390,6 +471,6 @@ Plans and prices: [bormeapi.com/#pricing](https://bormeapi.com/#pricing).
 
 The contents of this repository are under the [MIT License](LICENSE).
 
-The data served by BORME API contains public-sector information from the
-Agencia Estatal Boletín Oficial del Estado (BORME), reused under Law 18/2015
-and RD 1495/2011. Not affiliated with or endorsed by BOE.
+Based on data from the Agencia Estatal Boletín Oficial del Estado
+([boe.es](https://www.boe.es)), publisher of the BORME, reused under
+Law 37/2007. This service is not affiliated with or endorsed by the Agency.

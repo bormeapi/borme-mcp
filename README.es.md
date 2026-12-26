@@ -8,7 +8,7 @@
 Conecte Microsoft Copilot, Claude, ChatGPT, Cursor, VS Code o cualquier
 cliente MCP al servidor MCP alojado de **BORME API**: datos del Registro
 Mercantil publicados en el BORME (Boletín Oficial del Registro Mercantil), con
-más de 9,6 millones de eventos desde 2009, historial de sociedades, búsqueda de
+más de 9,7 millones de eventos desde 2009, historial de sociedades, búsqueda de
 sociedades por nombre, búsqueda por NIF, marcas y nombres comerciales, y
 señales de riesgo.
 
@@ -86,12 +86,32 @@ que figura más abajo.
 
 ### ChatGPT (OAuth)
 
-Los conectores personalizados de ChatGPT no pueden enviar una cabecera con la
-clave de API. Añada un conector personalizado con
-`https://mcp.bormeapi.com/mcp/oauth` como URL del servidor e inicie sesión
-con su cuenta de BORME API. Las pantallas y sus nombres pueden ser distintos
-de los de Claude.ai. Sin OAuth, ChatGPT solo puede usar
-`https://mcp.bormeapi.com/mcp` sin clave, con el plan gratuito.
+Las conexiones de ChatGPT a servidores MCP personalizados no pueden enviar una
+cabecera con la clave de API, así que use OAuth:
+
+1. En la versión web de ChatGPT, abra Plugins, pulse el botón **+** y elija
+   Add custom MCP server.
+2. Escriba un nombre, indique `https://mcp.bormeapi.com/mcp/oauth` en Server
+   URL y elija OAuth como método de autenticación.
+3. Lea el aviso de riesgo, marque «I understand and want to continue» y pulse
+   Create as a plugin.
+4. Abra el plugin, que aparece entre sus plugins personales o en el espacio de
+   trabajo donde lo creó, y pulse el botón **+** para instalarlo.
+5. Abra una conversación nueva, escriba `@` y seleccione el plugin. Si ve por
+   separado las opciones Chat y Work, elija antes Work.
+
+ChatGPT puede pedirle que inicie sesión al crear o instalar el plugin, o la
+primera vez que lo use. Cuando lo haga, inicie sesión en su cuenta de BORME API
+con el enlace que le enviamos por correo electrónico y pulse Allow (Permitir,
+si la página se muestra en español).
+
+Estos pasos siguen la documentación de OpenAI. Según OpenAI, las conexiones a
+servidores MCP personalizados están disponibles en ChatGPT Business, Enterprise
+y Edu. En Business solo pueden añadirlas los administradores y propietarios; en
+Enterprise y Edu, los demás miembros necesitan el permiso de un administrador.
+
+Sin OAuth, ChatGPT solo puede usar `https://mcp.bormeapi.com/mcp` sin clave,
+con el plan gratuito.
 
 ### Microsoft Copilot Studio y Microsoft 365 Copilot (clave de API)
 
@@ -356,6 +376,8 @@ Una plantilla de recurso recibe el slug de una sociedad:
   últimos 7 días, búsqueda de sociedades por nombre (primeros 5 resultados),
   historial de sociedades y resúmenes diarios dentro de esos 7 días, la lista
   de tipos de acto y las estadísticas del registro.
+  No se muestran los nombres de personas físicas ni la calle y el número del
+  domicilio social.
 - **Basic:** 5.000 peticiones al día, 365 días de historial, búsqueda por
   NIF, el NIF en los resultados de la búsqueda de sociedades, y marcas y
   nombres comerciales.
@@ -373,7 +395,7 @@ Planes y precios: [bormeapi.com/es#precios](https://bormeapi.com/es#precios).
 
 ## Datos
 
-- Más de 9,6 millones de eventos desde 2009 del BORME-A (actos inscritos en
+- Más de 9,7 millones de eventos desde 2009 del BORME-A (actos inscritos en
   el Registro Mercantil), actualizados cada día de publicación.
 - Los resultados se basan en anuncios publicados en el BORME y otros datos
   públicos. Las asociaciones con marcas o NIF son coincidencias entre datos y
@@ -408,6 +430,7 @@ Planes y precios: [bormeapi.com/es#precios](https://bormeapi.com/es#precios).
 
 - Guía MCP: [bormeapi.com/es/mcp](https://bormeapi.com/es/mcp)
 - Documentación de la API REST: [bormeapi.com/es/docs](https://bormeapi.com/es/docs)
+- Clientes de la API REST para Python y TypeScript: [bormeapi.com/es/sdk](https://bormeapi.com/es/sdk)
 - Actor de Apify: [Spain Company Registry - BORME Events](https://apify.com/zon4a/spain-company-registry-borme-events)
 - Este repositorio: [github.com/bormeapi/borme-mcp](https://github.com/bormeapi/borme-mcp)
 
@@ -415,6 +438,7 @@ Planes y precios: [bormeapi.com/es#precios](https://bormeapi.com/es#precios).
 
 El contenido de este repositorio se distribuye bajo la [licencia MIT](LICENSE).
 
-Los datos que sirve BORME API contienen información del sector público de la
-Agencia Estatal Boletín Oficial del Estado (BORME), reutilizada conforme a la
-Ley 18/2015 y el RD 1495/2011. No afiliado ni respaldado por el BOE.
+Basado en datos de la Agencia Estatal Boletín Oficial del Estado
+([boe.es](https://www.boe.es)), editora del BORME, reutilizados conforme a la
+Ley 37/2007. Este servicio no está afiliado a la Agencia ni cuenta con su
+respaldo.

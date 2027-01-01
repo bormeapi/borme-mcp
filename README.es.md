@@ -1,5 +1,7 @@
 # Conector MCP de BORME API
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-bormeapi-borme-mcp-e870c69f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-bormeapi-borme-mcp-e870c69f)
+
 [![MCP Badge](https://lobehub.com/badge/mcp/bormeapi-borme-mcp)](https://lobehub.com/mcp/bormeapi-borme-mcp)
 [![SealKeeper Service SEAL](https://api.sealkeeper.run/v1/agents/SGqDHdoesrZam8em3eFh3wRW3MRKsN1xHK1ho56RRlk/badge.svg)](https://sealkeeper.run/agents/bormeapi.com/mcp-bormeapi-com)
 

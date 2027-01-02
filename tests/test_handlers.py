@@ -10,6 +10,7 @@ Run from the repository root with the dependencies installed:
 """
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
@@ -69,7 +70,72 @@ def check(name, args, path, query):
     return result
 
 
+def check_client():
+    """The address, the key and the redirects the HTTP client accepts."""
+    for url in ("https://api.bormeapi.com", "http://localhost:8000", "http://127.0.0.1:8000",
+                "http://[::1]:8000"):
+        assert server.check_base(url) == url, url
+    for url in ("http://api.bormeapi.com", "ftp://localhost", "api.bormeapi.com", "https://", ""):
+        try:
+            server.check_base(url)
+        except ValueError:
+            continue
+        raise AssertionError(f"address accepted: {url!r}")
+
+    locations = {}
+    seen = []
+
+    def redirecting(request):
+        seen.append((str(request.url), request.headers.get("x-api-key")))
+        location = locations.get(request.url.path)
+        if location:
+            return httpx.Response(308, headers={"Location": location})
+        return httpx.Response(200, json={"ok": True})
+
+    def get(path, params=None):
+        seen.clear()
+        server.Api.transport = httpx.MockTransport(redirecting)
+        os.environ["BORME_API_KEY"] = "test-key\n"
+        api = server.Api()
+
+        async def go():
+            try:
+                return await api.get(path, params)
+            finally:
+                await api.close()
+        try:
+            return asyncio.run(go())
+        except server.ApiError as err:
+            return err
+        finally:
+            del os.environ["BORME_API_KEY"]
+
+    base = server.API_BASE
+    locations.update({"/v1/old": "/v1/new?limit=5", "/v1/abs": f"{base}/v1/new",
+                      "/v1/loop": "/v1/loop", "/v1/host": "https://example.com/v1/new",
+                      "/v1/port": f"{base}:8443/v1/new",
+                      "/v1/scheme": base.replace("https:", "http:") + "/v1/new"})
+    assert get("/v1/old", {"limit": 5}) == {"ok": True}
+    assert seen == [(f"{base}/v1/old?limit=5", "test-key"), (f"{base}/v1/new?limit=5", "test-key")], seen
+    assert get("/v1/abs") == {"ok": True}
+    err = get("/v1/loop")
+    assert err.status == 308 and len(seen) == 1 + server.MAX_REDIRECTS, seen
+    for path in ("/v1/host", "/v1/port", "/v1/scheme"):
+        err = get(path)
+        assert isinstance(err, server.ApiError) and err.status == 308, (path, err)
+        assert [u for u, _ in seen] == [base + path], seen
+
+    for key in ("two\nlines", "caf\u00e9"):
+        try:
+            server.check_key(key)
+        except ValueError as err:
+            assert key not in str(err), err
+        else:
+            raise AssertionError("key accepted")
+
+
 def main():
+    check_client()
     assert set(server.HANDLERS) == set(server.TOOLS), sorted(set(server.HANDLERS) ^ set(server.TOOLS))
     assert len(server.TOOLS) == 19, len(server.TOOLS)
 

@@ -187,7 +187,7 @@ clave la primera vez que se inicia el servidor:
 ### Claude Desktop (clave de API)
 
 Añada el servidor a `claude_desktop_config.json` mediante
-[mcp-remote](https://github.com/geelen/mcp-remote), un puente de terceros que
+[mcp-remote](https://github.com/punkpeye/mcp-remote), un puente de terceros que
 necesita Node.js:
 
 ```json
@@ -195,7 +195,7 @@ necesita Node.js:
   "mcpServers": {
     "borme": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.bormeapi.com/mcp",
+      "args": ["mcp-remote@0.19.1", "https://mcp.bormeapi.com/mcp",
                "--header", "X-API-Key:${BORME_API_KEY}"],
       "env": { "BORME_API_KEY": "SU_CLAVE" }
     }

@@ -18,7 +18,7 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 import mcp.server.stdio
@@ -29,7 +29,7 @@ from mcp.server.models import InitializationOptions
 
 import prompts
 
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 HERE = Path(__file__).resolve().parent
 SPEC = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
 TOOLS = {t["name"]: t for t in SPEC["tools"]}
@@ -42,6 +42,27 @@ NO_KEY_HINT = (
     "or connect to the hosted server at https://mcp.bormeapi.com/mcp, which "
     "serves the free plan without a key."
 )
+
+MAX_REDIRECTS = 3
+LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def check_base(url):
+    """The API address; https, or plain http for a server on this machine."""
+    parts = urlsplit(url)
+    if parts.hostname and (parts.scheme == "https" or
+                           (parts.scheme == "http" and parts.hostname in LOOPBACK_HOSTS)):
+        return url
+    raise ValueError("BORME_API_URL must be an https address (plain http is accepted "
+                     "only for localhost, 127.0.0.1 and ::1)")
+
+
+def check_key(key):
+    if not (key.isascii() and key.isprintable()):
+        raise ValueError("BORME_API_KEY contains a line break or another character "
+                         "that an API key cannot have: copy the key again")
+    return key
+
 
 server = Server("borme-mcp", version=VERSION)
 
@@ -79,16 +100,25 @@ class Api:
 
     def __init__(self):
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
-        key = os.environ.get("BORME_API_KEY", "").strip()
+        key = check_key(os.environ.get("BORME_API_KEY", "").strip())
         if key:
             headers["X-API-Key"] = key
         self.has_key = bool(key)
-        self.client = httpx.AsyncClient(base_url=API_BASE, headers=headers,
-                                        timeout=60, follow_redirects=True,
+        self.client = httpx.AsyncClient(base_url=check_base(API_BASE), headers=headers,
+                                        timeout=60, follow_redirects=False,
                                         transport=self.transport)
 
     async def get(self, path, params=None):
         resp = await self.client.get(path, params=clean(params or {}))
+        # An old company slug redirects to the current one on the same host.
+        origin = resp.request.url.copy_with(raw_path=b"/")
+        for _ in range(MAX_REDIRECTS):
+            following = resp.next_request
+            if following is None or following.url.copy_with(raw_path=b"/", fragment=None) != origin:
+                break
+            resp = await self.client.send(following)
+        if 300 <= resp.status_code < 400:
+            raise ApiError(resp.status_code, {"detail": "redirect not followed"})
         try:
             body = resp.json()
         except ValueError:

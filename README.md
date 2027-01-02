@@ -232,7 +232,7 @@ the first time the server starts:
 ### Claude Desktop (API key)
 
 Add the server to `claude_desktop_config.json` through
-[mcp-remote](https://github.com/geelen/mcp-remote), a third-party bridge that
+[mcp-remote](https://github.com/punkpeye/mcp-remote), a third-party bridge that
 needs Node.js:
 
 ```json
@@ -240,7 +240,7 @@ needs Node.js:
   "mcpServers": {
     "borme": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.bormeapi.com/mcp",
+      "args": ["mcp-remote@0.19.1", "https://mcp.bormeapi.com/mcp",
                "--header", "X-API-Key:${BORME_API_KEY}"],
       "env": { "BORME_API_KEY": "YOUR_KEY" }
     }
